@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Heads Up! Party Game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      transition: background-color 0.25s ease;
+    }
+
+    /* Screen States */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 20px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Typography & Elements */
+    h1 {
+      font-size: 3.5rem;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    p.subtitle {
+      font-size: 1.2rem;
+      margin-bottom: 30px;
+      opacity: 0.9;
+      max-width: 500px;
+    }
+
+    select, button {
+      font-size: 1.25rem;
+      padding: 15px 30px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: bold;
+      margin: 10px;
+      transition: transform 0.1s ease, opacity 0.2s;
+    }
+
+    select {
+      background-color: #ffffff;
+      color: #1e3a8a;
+      width: 280px;
+      text-align: center;
+    }
+
+    button.primary {
+      background-color: #f59e0b;
+      color: #111827;
+      box-shadow: 0 6px 0 #b45309;
+    }
+
+    button.primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #b45309;
+    }
+
+    /* Gameplay HUD */
+    #timer {
+      position: absolute;
+      top: 25px;
+      font-size: 2.5rem;
+      font-weight: 800;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px 24px;
+      border-radius: 50px;
+    }
+
+    #word-display {
+      font-size: clamp(3rem, 10vw, 6.5rem);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      padding: 20px;
+      line-height: 1.1;
+    }
+
+    /* Tap/Click Controls for Desktop & Fallback */
+    .controls {
+      position: absolute;
+      bottom: 25px;
+      display: flex;
+      gap: 20px;
+      width: 90%;
+      max-width: 600px;
+    }
+
+    .controls button {
+      flex: 1;
+      padding: 20px;
+      font-size: 1.3rem;
+      color: white;
+    }
+
+    .btn-pass {
+      background-color: #ef4444;
+      box-shadow: 0 5px 0 #b91c1c;
+    }
+
+    .btn-correct {
+      background-color: #10b981;
+      box-shadow: 0 5px 0 #047857;
+    }
+
+    /* Results Screen */
+    #score-summary {
+      font-size: 2.5rem;
+      margin: 15px 0;
+      color: #fcd34d;
+    }
+
+    #results-list {
+      list-style: none;
+      max-height: 45vh;
+      overflow-y: auto;
+      width: 100%;
+      max-width: 400px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    #results-list li {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      font-size: 1.1rem;
+    }
+
+    .tag-correct { color: #34d399; font-weight: bold; }
+    .tag-pass { color: #f87171; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <!-- START SCREEN -->
+  <div id="start-screen" class="screen active">
+    <h1>Heads Up!</h1>
+    <p class="subtitle">Hold the screen to your forehead. Have friends give you clues without saying the word!</p>
+    
+    <select id="category-select">
+      <option value="animals">Animals</option>
+      <option value="movies">Blockbuster Movies</option>
+      <option value="actions">Act It Out (Charades)</option>
+      <option value="food">Food & Drinks</option>
+    </select>
+
+    <button class="primary" onclick="requestSensorsAndStart()">Start Game</button>
+    <p style="font-size: 0.85rem; margin-top: 15px; opacity: 0.7;">
+      Desktop: Use Left/Right Arrow keys or click buttons.<br>
+      Mobile: Tilt phone down for Correct, up to Pass (or tap buttons).
+    </p>
+  </div>
+
+  <!-- COUNTDOWN SCREEN -->
+  <div id="countdown-screen" class="screen">
+    <p class="subtitle">Place on forehead!</p>
+    <div id="countdown-number" style="font-size: 7rem; font-weight: 900;">3</div>
+  </div>
+
+  <!-- GAMEPLAY SCREEN -->
+  <div id="game-screen" class="screen">
+    <div id="timer">60</div>
+    <div id="word-display">READY</div>
+    <div class="controls">
+      <button class="btn-pass" onclick="handleAnswer(false)">PASS (←)</button>
+      <button class="btn-correct" onclick="handleAnswer(true)">CORRECT (→)</button>
+    </div>
+  </div>
+
+  <!-- END / RESULTS SCREEN -->
+  <div id="end-screen" class="screen">
+    <h1>Time's Up!</h1>
+    <div id="score-summary">Score: 0</div>
+    <ul id="results-list"></ul>
+    <button class="primary" onclick="resetGame()">Play Again</button>
+  </div>
+
+  <script>
+    // Word Decks
+    const decks = {
+      animals: ["Elephant", "Penguin", "Kangaroo", "Chameleon", "Platypus", "Flamingo", "Cheetah", "Octopus", "Sloth", "Hedgehog", "Gorilla", "Peacock"],
+      movies: ["Titanic", "Jurassic Park", "The Matrix", "Toy Story", "Star Wars", "Inception", "Frozen", "The Godfather", "Avatar", "Jaws", "Finding Nemo", "Gladiator"],
+      actions: ["Brushing Teeth", "Riding a Horse", "Surfing", "Juggling", "Walking a Dog", "Playing Guitar", "Baking a Cake", "Skydiving", "Fishing", "Typing Fast"],
+      food: ["Spaghetti", "Sushi", "Cheeseburger", "Pancakes", "Watermelon", "Tacos", "Croissant", "Ice Cream", "Guacamole", "Popcorn", "Lasagna"]
+    };
+
+    let currentWords = [];
+    let currentIndex = 0;
+    let score = 0;
+    let timeLeft = 60;
+    let timerInterval = null;
+    let history = [];
+    let isPlaying = false;
+    let tiltCooldown = false;
+
+    // Switch active screen
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+    }
+
+    // Request iOS 13+ DeviceOrientation permission if applicable
+    async function requestSensorsAndStart() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          await DeviceOrientationEvent.requestPermission();
+        } catch (e) {
+          console.log("Sensor permission denied or ignored.");
+        }
+      }
+      startCountdown();
+    }
+
+    // 3-Second Get Ready Countdown
+    function startCountdown() {
+      const category = document.getElementById('category-select').value;
+      currentWords = [...decks[category]].sort(() => Math.random() - 0.5);
+      currentIndex = 0;
+      score = 0;
+      timeLeft = 60;
+      history = [];
+
+      showScreen('countdown-screen');
+      let count = 3;
+      const countEl = document.getElementById('countdown-number');
+      countEl.textContent = count;
+
+      const cdInterval = setInterval(() => {
+        count--;
+        if (count > 0) {
+          countEl.textContent = count;
+        } else {
+          clearInterval(cdInterval);
+          startGame();
+        }
+      }, 1000);
+    }
+
+    // Start Main Round
+    function startGame() {
+      isPlaying = true;
+      showScreen('game-screen');
+      document.getElementById('timer').textContent = timeLeft;
+      nextWord();
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        document.getElementById('timer').textContent = timeLeft;
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    // Display Next Word
+    function nextWord() {
+      if (currentIndex >= currentWords.length) {
+        // Reshuffle if player runs through entire deck
+        currentWords.sort(() => Math.random() - 0.5);
+        currentIndex = 0;
+      }
+      document.getElementById('word-display').textContent = currentWords[currentIndex];
+    }
+
+    // Record Correct or Pass
+    function handleAnswer(isCorrect) {
+      if (!isPlaying) return;
+
+      const word = currentWords[currentIndex];
+      history.push({ word, isCorrect });
+
+      if (isCorrect) {
+        score++;
+        flashBackground('#10b981'); // Green flash
+      } else {
+        flashBackground('#ef4444'); // Red flash
+      }
+
+      currentIndex++;
+      nextWord();
+    }
+
+    // Visual Feedback Flash
+    function flashBackground(color) {
+      document.body.style.backgroundColor = color;
+      setTimeout(() => {
+        document.body.style.backgroundColor = '#1e3a8a';
+      }, 300);
+    }
+
+    // End Round & Show Summary
+    function endGame() {
+      isPlaying = false;
+      clearInterval(timerInterval);
+      showScreen('end-screen');
+
+      document.getElementById('score-summary').textContent = `You got ${score} correct!`;
+      const listEl = document.getElementById('results-list');
+      listEl.innerHTML = '';
+
+      history.forEach(item => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span>${item.word}</span>
+          <span class="${item.isCorrect ? 'tag-correct' : 'tag-pass'}">
+            ${item.isCorrect ? '✓' : 'PASS'}
+          </span>
+        `;
+        listEl.appendChild(li);
+      });
+    }
+
+    function resetGame() {
+      showScreen('start-screen');
+    }
+
+    // Keyboard Support (Left Arrow = Pass, Right Arrow = Correct)
+    document.addEventListener('keydown', (e) => {
+      if (!isPlaying) return;
+      if (e.key === 'ArrowRight') handleAnswer(true);
+      if (e.key === 'ArrowLeft') handleAnswer(false);
+    });
+
+    // Mobile Tilt Detection (Landscape mode held on forehead)
+    window.addEventListener('deviceorientation', (event) => {
+      if (!isPlaying || tiltCooldown) return;
+      
